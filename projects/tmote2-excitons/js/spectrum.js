@@ -67,6 +67,11 @@ export function spectrumPanel(rootNode, config) {
   const legend = scaleLegend('<i class="var">A</i>(<i class="var">ω</i>)', '0', '', (p) => p.sequential, (t) => Math.sqrt(t));
   const scan = el('input', { type: 'range', min: 0, max: 1, step: 1, value: 0 });
   const scanLabel = el('span');
+  /** Slider position of a column and back: the slider runs in the direction of the map's x axis. */
+  function scanValue(index) {
+    const [x0, x1] = config.view(state).x;
+    return x0 > x1 ? map.columns.length - 1 - index : index;
+  }
   const scanRow = el('div', { class: 'scan-row' }, scanLabel, scan);
   const readout = el('div', { class: 'readout', 'aria-live': 'polite' });
   const body = el('div', { class: 'viz-body' }, grid, legend, scanRow, readout);
@@ -261,7 +266,7 @@ export function spectrumPanel(rootNode, config) {
   function moveCursor(index) {
     cursor = Math.min(map.columns.length - 1, Math.max(0, index));
     state.x = map.columns[cursor];
-    scan.value = cursor;
+    scan.value = scanValue(cursor);
     drawCut();
     drawOverlay();
     showReadout();
@@ -289,7 +294,7 @@ export function spectrumPanel(rootNode, config) {
     scanLabel.innerHTML = `Cut at ${config.axis(state).name}`;
     scan.setAttribute('aria-label', `Position of the cut along ${config.axis(state).name.replace(/<[^>]+>/g, '')}`);
     cursor = columnAt(state.x);
-    scan.value = cursor;
+    scan.value = scanValue(cursor);
     legend.lastElementChild.textContent = `${format(map.vmax, 2)} meV⁻¹ and above`;
     legend.paint();
     redraw();
@@ -306,7 +311,7 @@ export function spectrumPanel(rootNode, config) {
   overlay.addEventListener('pointermove', track);
   overlay.addEventListener('pointerdown', track);
   overlay.addEventListener('pointerleave', () => { hover = null; if (map) { drawCut(); drawOverlay(); showReadout(); } });
-  scan.addEventListener('input', () => { if (map) moveCursor(Number(scan.value)); });
+  scan.addEventListener('input', () => { if (map) moveCursor(scanValue(Number(scan.value))); });
   onResize(grid, redraw);
   onThemeChange(() => { legend.paint(); redraw(); });
   stacked.addEventListener('change', redraw);
