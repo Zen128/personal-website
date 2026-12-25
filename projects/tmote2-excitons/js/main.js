@@ -161,7 +161,7 @@ async function start() {
         : { ...(await spectrum(manifest.polaron_filling.maps[THETA])), vmax: manifest.polaron_filling.vmax }),
       view: (state) => (state.scan === 'voltage' ? { x: [-60, 60], y: [-45, 25] } : { x: [0, -1], y: [-40, 20] }),
       axis: (state) => (state.scan === 'voltage' ? VOLTAGE_AXIS : FILLING_AXIS),
-      marks: (state) => (state.scan === 'voltage' ? [] : [{ x: -0.05, y: 5.5, text: 'X' }, { x: -0.2, y: -13.5, text: 'AP′' }, { x: -0.2, y: -22, text: 'AP' }]),
+      marks: (state) => (state.scan === 'voltage' ? [] : [{ x: -0.05, y: 5.5, text: 'X' }, { x: -0.2, y: -12.3, text: 'AP′' }, { x: -0.2, y: -20.8, text: 'AP' }]),
       note: 'The energy is measured from the bright 1s exciton in the absence of doping. Holes are treated as non-interacting; the filling scan is at <i class="var">S</i> = 0. X is the exciton; AP and AP′ are the attractive polarons with the holes in the same and in the opposite layer as the exciton.',
     });
   }
