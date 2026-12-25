@@ -2,12 +2,11 @@
 import { fetchU16 } from '../../../assets/js/viz.js';
 import { spectrumPanel } from './spectrum.js';
 import { topologyPanel } from './topology.js';
+import { edgePanel } from './edge.js';
 
 const DATA = new URL('../data/', import.meta.url);
 const VOLTAGE_AXIS = { label: ['Voltage ', { i: 'V' }, { sub: 'E' }, ' (meV)'], name: '<i class="var">V</i><sub>E</sub>', digits: 1, unit: 'meV' };
 const FILLING_AXIS = { label: ['Filling factor ', { i: 'ν' }], name: '<i class="var">ν</i>', digits: 2, unit: '' };
-const THETA_OPTIONS = [{ value: '3.5', label: '3.5°' }, { value: '3.7', label: '3.7°' }];
-const THETA_LABEL = 'Twist angle <i class="var">θ</i>';
 const S_LABEL = 'Splitting <i class="var">S</i>';
 
 const mount = (name) => document.querySelector(`[data-figure="${name}"]`);
@@ -100,6 +99,7 @@ function fourLevelMap(state) {
 // ---------------------------------------------------------------- figures
 async function start() {
   const manifest = await (await fetch(new URL('manifest.json', DATA))).json();
+  const THETA = manifest.exciton.thetas[0];          // one twist angle is shown: 3.5°
 
   if (mount('model')) {
     spectrumPanel(mount('model'), {
@@ -129,13 +129,12 @@ async function start() {
     spectrumPanel(mount('exciton'), {
       id: 'exciton',
       title: 'Exciton spectra from the two-body calculation',
-      text: 'Spectral function of the bright excitons at charge neutrality as a function of the voltage <i class="var">V</i><sub>E</sub>, which stands for the displacement field. Move the pointer over the map to cut it at a given voltage.',
-      defaults: { theta: '3.5', S: 0, x: 60 },
+      text: 'Spectral function of the bright excitons at charge neutrality and a twist angle <i class="var">θ</i> = 3.5°, as a function of the voltage <i class="var">V</i><sub>E</sub>, which stands for the displacement field. Move the pointer over the map to cut it at a given voltage.',
+      defaults: { S: 0, x: 60 },
       controls: [
-        { key: 'theta', label: THETA_LABEL, options: THETA_OPTIONS },
         { key: 'S', label: S_LABEL, options: manifest.exciton.S.map((S) => ({ value: S, label: `${S} meV` })) },
       ],
-      load: async (state) => ({ ...(await spectrum(manifest.exciton.maps[`${state.theta}_S${state.S}`])), vmax: manifest.exciton.vmax }),
+      load: async (state) => ({ ...(await spectrum(manifest.exciton.maps[`${THETA}_S${state.S}`])), vmax: manifest.exciton.vmax }),
       view: () => ({ x: [-200, 200], y: [-200, 0] }),
       axis: () => VOLTAGE_AXIS,
       marks: () => [{ x: 0, y: -146, text: '1s' }, { x: 0, y: -128, text: '1s moiré' }],
@@ -147,11 +146,10 @@ async function start() {
     spectrumPanel(mount('polaron'), {
       id: 'polaron',
       title: 'Exciton-polaron spectra from the Chevy ansatz',
-      text: 'Spectral function of an exciton dressed by particle–hole excitations of the doped holes: at <i class="var">ν</i> = −1 as a function of the voltage, and at <i class="var">V</i><sub>E</sub> = 0 as a function of the filling factor.',
-      defaults: { theta: '3.5', scan: 'voltage', S: 2, x: 30 },
+      text: 'Spectral function of an exciton dressed by particle–hole excitations of the doped holes, for <i class="var">θ</i> = 3.5°: at <i class="var">ν</i> = −1 as a function of the voltage, and at <i class="var">V</i><sub>E</sub> = 0 as a function of the filling factor.',
+      defaults: { scan: 'voltage', S: 2, x: 30 },
       prepare: (state) => { if (state.scan === 'filling' && state.x > 0) state.x = -0.5; },
       controls: [
-        { key: 'theta', label: THETA_LABEL, options: THETA_OPTIONS },
         { key: 'scan', label: 'Scan', options: [{ value: 'voltage', label: 'Voltage at <i class="var">ν</i> = −1' },
           { value: 'filling', label: 'Filling at <i class="var">V</i><sub>E</sub> = 0' }],
           onChange: (state) => { state.x = state.scan === 'voltage' ? 30 : -0.5; } },
@@ -159,16 +157,17 @@ async function start() {
           visible: (state) => state.scan === 'voltage' },
       ],
       load: async (state) => (state.scan === 'voltage'
-        ? { ...(await spectrum(manifest.polaron_voltage.maps[`${state.theta}_S${state.S}`])), vmax: manifest.polaron_voltage.vmax }
-        : { ...(await spectrum(manifest.polaron_filling.maps[state.theta])), vmax: manifest.polaron_filling.vmax }),
+        ? { ...(await spectrum(manifest.polaron_voltage.maps[`${THETA}_S${state.S}`])), vmax: manifest.polaron_voltage.vmax }
+        : { ...(await spectrum(manifest.polaron_filling.maps[THETA])), vmax: manifest.polaron_filling.vmax }),
       view: (state) => (state.scan === 'voltage' ? { x: [-60, 60], y: [-45, 25] } : { x: [0, -1], y: [-40, 20] }),
       axis: (state) => (state.scan === 'voltage' ? VOLTAGE_AXIS : FILLING_AXIS),
-      marks: (state) => (state.scan === 'voltage' ? [] : [{ x: -0.05, y: 6, text: 'X' }, { x: -0.2, y: -13, text: 'AP′' }, { x: -0.2, y: -22, text: 'AP' }]),
+      marks: (state) => (state.scan === 'voltage' ? [] : [{ x: -0.05, y: 5.5, text: 'X' }, { x: -0.2, y: -13.5, text: 'AP′' }, { x: -0.2, y: -22, text: 'AP' }]),
       note: 'The energy is measured from the bright 1s exciton in the absence of doping. Holes are treated as non-interacting; the filling scan is at <i class="var">S</i> = 0. X is the exciton; AP and AP′ are the attractive polarons with the holes in the same and in the opposite layer as the exciton.',
     });
   }
 
   if (mount('topology')) await topologyPanel(mount('topology'), manifest.topology, DATA);
+  if (mount('edge')) await edgePanel(mount('edge'), manifest.edge, DATA);
 }
 
 start().catch((error) => {

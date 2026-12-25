@@ -191,7 +191,8 @@ figcaption { padding: .8rem 1.2rem 1rem; font-size: .9rem; color: var(--text-2);
 .viz-controls { display: flex; flex-wrap: wrap; gap: .7rem 1.6rem; align-items: center; padding: .9rem 1.3rem 0; }
 .control { display: flex; align-items: center; gap: .6rem; font-size: .88rem; color: var(--text-2); }
 .control > .label { white-space: nowrap; }
-.segmented { display: inline-flex; padding: 2px; border-radius: 9px; background: var(--surface-2); }
+.segmented { display: inline-flex; flex-wrap: wrap; padding: 2px; border-radius: 9px; background: var(--surface-2); }
+@media (max-width: 560px) { .control { flex-wrap: wrap; gap: .3rem .6rem; } }
 .segmented button {
   border: 0; background: transparent; color: var(--text-2); font: inherit; padding: .22rem .7rem; border-radius: 7px; cursor: pointer; white-space: nowrap;
 }

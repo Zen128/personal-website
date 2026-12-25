@@ -75,10 +75,11 @@ export async function topologyPanel(rootNode, info, dataUrl) {
     el('p', { class: 'viz-note', html: 'Maps of the lowest band over the moiré Brillouin zone. The Berry curvature is in units of 2π/<i class="var">A</i><sub>MBZ</sub>, so that its average is <i class="var">C</i><sub>0</sub>; values beyond ±4 are shown at the end of the scale.' }),
     el('p', { class: 'subhead', style: 'margin-top:1.4rem', text: 'The lowest exciton bands' }), bandsLegend, bandsCanvas,
     el('p', { class: 'viz-note', html: 'Bands along the path <i class="var">κ</i><sub>b</sub>′–<i class="var">γ</i>–<i class="var">κ</i><sub>t</sub>–<i class="var">κ</i><sub>b</sub>–<i class="var">κ</i><sub>b</sub>′, with the energy measured from the minimum of the lowest band.' }));
+  const phaseNote = el('p', { class: 'viz-note', html: 'Click or drag in either plot to set the voltage. The maps are shown along the dashed line, <i class="var">θ</i> = 3.0°.' });
   const right = el('div', {},
     el('p', { class: 'subhead', html: 'Bandwidth and global gap at <i class="var">θ</i> = 3.0°' }), lineLegend, lineCanvas,
     el('p', { class: 'subhead', style: 'margin-top:1.2rem', html: 'Chern number <i class="var">C</i><sub>0</sub> of the lowest band' }), phaseLegend, phaseCanvas,
-    el('p', { class: 'viz-note', html: 'Click or drag in either plot to set the voltage. The maps are shown along the dashed line, <i class="var">θ</i> = 3.0°.' }));
+    phaseNote);
   rootNode.append(
     el('div', { class: 'viz-head' },
       el('h3', { html: 'The lowest exciton band across the <span class="ket">|bb⟩</span>–<span class="ket">|bt⟩</span> resonance' }),
@@ -301,14 +302,18 @@ export async function topologyPanel(rootNode, info, dataUrl) {
         c.beginPath();
         c.moveTo(x, f.rect.y); c.lineTo(x, f.rect.y + f.rect.h);
         c.stroke();
-        for (const [values, color] of series) {
-          c.beginPath(); c.arc(f.sx(voltages[i]), f.sy(values[i]), 6, 0, 2 * Math.PI); c.fillStyle = token('--surface'); c.fill();
-          c.beginPath(); c.arc(f.sx(voltages[i]), f.sy(values[i]), 4, 0, 2 * Math.PI); c.fillStyle = color; c.fill();
-        }
       };
       if (lineHover != null && lineHover !== index()) mark(lineHover, false);
       mark(index(), true);
     });
+    const dots = (i) => {                    // drawn outside the clip, so that they stay whole at the ends of the range
+      for (const [values, color] of series) {
+        c.beginPath(); c.arc(f.sx(voltages[i]), f.sy(values[i]), 6, 0, 2 * Math.PI); c.fillStyle = token('--surface'); c.fill();
+        c.beginPath(); c.arc(f.sx(voltages[i]), f.sy(values[i]), 4, 0, 2 * Math.PI); c.fillStyle = color; c.fill();
+      }
+    };
+    if (lineHover != null && lineHover !== index()) dots(lineHover);
+    dots(index());
     f.axes();
   }
 
@@ -329,8 +334,18 @@ export async function topologyPanel(rootNode, info, dataUrl) {
   lineCanvas.addEventListener('pointerleave', () => { lineHover = null; tooltip.hide(); drawLines(); });
 
   // ---------------------------------------------------------------- phase diagram
+  // Side by side with the left column, the phase diagram grows along the voltage axis until both columns end together.
+  function phaseHeight(width) {
+    const base = Math.min(300, Math.max(210, width * 0.58));
+    const leftBox = left.getBoundingClientRect();
+    const rightBox = right.getBoundingClientRect();
+    if (rightBox.left < leftBox.right) return base;             // stacked layout
+    const below = phaseNote.offsetHeight + parseFloat(getComputedStyle(phaseNote).marginTop || 0);
+    const available = leftBox.bottom - phaseCanvas.getBoundingClientRect().top - below - 2;
+    return Math.max(base, Math.min(640, available));
+  }
   const phaseFrame = new Frame(phaseCanvas, {
-    height: (w) => Math.min(300, Math.max(210, w * 0.58)), margin: { l: 52, r: 12, t: 10, b: 42 },
+    height: phaseHeight, margin: { l: 52, r: 12, t: 10, b: 42 },
     x: [thetaFrom, thetaTo], y: [phaseVFrom, phaseVTo],
     xLabel: ['Twist angle ', { i: 'θ' }, ' (°)'], yLabel: ['Voltage ', { i: 'V' }, { sub: 'E' }, ' (meV)'], xTicks: 4, yTicks: 5,
   });
@@ -372,11 +387,12 @@ export async function topologyPanel(rootNode, info, dataUrl) {
       c.moveTo(x, f.rect.y); c.lineTo(x, f.rect.y + f.rect.h);
       c.stroke();
       c.setLineDash([]);
-      const y = f.sy(state.V);
-      c.beginPath(); c.arc(x, y, 7, 0, 2 * Math.PI); c.fillStyle = token('--surface'); c.fill();
-      c.beginPath(); c.arc(x, y, 4.5, 0, 2 * Math.PI); c.fillStyle = token('--cursor'); c.fill();
     });
     f.axes();
+    const x = f.sx(info.theta);              // marker last and unclipped, so that it stays whole at 40 and 80 meV
+    const y = f.sy(state.V);
+    c.beginPath(); c.arc(x, y, 7, 0, 2 * Math.PI); c.fillStyle = token('--surface'); c.fill();
+    c.beginPath(); c.arc(x, y, 4.5, 0, 2 * Math.PI); c.fillStyle = token('--cursor'); c.fill();
   }
 
   function paintPhaseLegend() {

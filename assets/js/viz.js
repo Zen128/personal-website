@@ -302,6 +302,8 @@ export class Frame {
       }
     }
     if (o.yTickLabels) {
+      c.font = `${size}px ${token('--sans')}`;          // the x labels above may have changed the font
+      c.fillStyle = ink;
       c.textAlign = 'right'; c.textBaseline = 'middle';
       for (const v of yt.values) c.fillText(format(v, yt.digits), r.x - 7, this.sy(v));
     }
@@ -380,7 +382,8 @@ export function pointerIn(canvas, event) {
 
 /** Call `callback` when the element's width changes (and once at the start). */
 export function onResize(element, callback) {
-  let last = -1;
+  let last = Math.floor(element.clientWidth);
+  if (last) callback();                      // first draw right away, so that it does not wait for an animation frame
   const observer = new ResizeObserver(() => {
     const width = Math.floor(element.clientWidth);
     if (width && width !== last) { last = width; requestAnimationFrame(callback); }

@@ -123,11 +123,6 @@ export function spectrumPanel(rootNode, config) {
       }
       for (const mark of (config.marks ? config.marks(state) : [])) {
         c.font = `12px ${token('--sans')}`;
-        const width = c.measureText(mark.text).width;
-        c.fillStyle = token('--surface');
-        c.globalAlpha = 0.72;
-        c.fillRect(mapFrame.sx(mark.x) - width / 2 - 4, mapFrame.sy(mark.y) - 9, width + 8, 18);
-        c.globalAlpha = 1;
         c.fillStyle = token('--text');
         c.textAlign = 'center';
         c.textBaseline = 'middle';
