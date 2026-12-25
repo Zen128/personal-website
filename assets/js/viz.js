@@ -123,18 +123,21 @@ function ramp(stops) {
   return lut;
 }
 
-/** Colour tables for the current theme. Sequential: one hue, fading into the surface at zero. Diverging: blue, neutral, red. */
+/** Colour tables for the current theme. Sequential: one hue, fading into the surface at zero. Diverging: blue, neutral, red;
+ *  divergingLine is the same for lines, with a mid grey that stays visible on the surface. */
 export function palette() {
   const surface = token('--surface') || (isDark() ? '#1c1c1b' : '#ffffff');
   if (isDark()) {
     return {
       sequential: ramp([[0, surface], [0.16, '#0e3d7e'], [0.36, '#1757ac'], [0.56, '#257de0'], [0.78, '#6aabf1'], [1, '#cce3fd']]),
       diverging: ramp([[0, '#84b9f3'], [0.25, '#257de0'], [0.42, '#1f3a5c'], [0.5, '#383838'], [0.58, '#5c2627'], [0.75, '#dc3c3d'], [1, '#f5a3a3']]),
+      divergingLine: ramp([[0, '#84b9f3'], [0.25, '#338ced'], [0.5, '#8f8d88'], [0.75, '#e5484d'], [1, '#f5a3a3']]),
     };
   }
   return {
     sequential: ramp([[0, surface], [0.12, '#cce3fd'], [0.3, '#9dc8f7'], [0.5, '#519ced'], [0.7, '#257de0'], [0.86, '#1757ac'], [1, '#0e3d7e']]),
     diverging: ramp([[0, '#0f4a96'], [0.25, '#338ced'], [0.42, '#b6d5f8'], [0.5, '#efefef'], [0.58, '#f8c4c4'], [0.75, '#ec4647'], [1, '#a3181b']]),
+    divergingLine: ramp([[0, '#0f4a96'], [0.25, '#257de0'], [0.5, '#8a8883'], [0.75, '#e5484d'], [1, '#a3181b']]),
   };
 }
 
@@ -210,7 +213,8 @@ export function richText(context, parts, x, y, { align = 'left', size = 12, colo
 export class Frame {
   /**
    * options: height (px or function of the width), margin {l, r, t, b}, x [from, to], y [from, to] (either may run backwards),
-   * xLabel, yLabel (rich-text parts), xTickLabels, yTickLabels (false hides the numbers), xTicks, yTicks (target counts).
+   * xLabel, yLabel (rich-text parts), xTickLabels, yTickLabels (false hides the numbers), xTicks, yTicks (target counts),
+   * xMarks [{ value, label (rich-text parts) }] (named positions in place of the numeric x ticks).
    */
   constructor(canvas, options) {
     this.canvas = canvas;
@@ -273,7 +277,7 @@ export class Frame {
     c.strokeStyle = token('--text-3');
     c.lineWidth = 1;
     c.strokeRect(Math.round(r.x) - 0.5, Math.round(r.y) - 0.5, Math.round(r.w) + 1, Math.round(r.h) + 1);
-    const xt = ticks(this.x[0], this.x[1], o.xTicks);
+    const xt = o.xMarks ? { values: o.xMarks.map((mark) => mark.value), digits: 0 } : ticks(this.x[0], this.x[1], o.xTicks);
     const yt = ticks(this.y[0], this.y[1], o.yTicks);
     c.beginPath();
     for (const v of xt.values) { const x = Math.round(this.sx(v)) + 0.5; c.moveTo(x, r.y + r.h); c.lineTo(x, r.y + r.h + 4); }
@@ -281,7 +285,9 @@ export class Frame {
     c.stroke();
     c.font = `${size}px ${token('--sans')}`;
     c.fillStyle = ink;
-    if (o.xTickLabels) {
+    if (o.xMarks) {
+      for (const mark of o.xMarks) richText(c, mark.label, this.sx(mark.value), r.y + r.h + 19, { align: 'center', size: 13, color: ink });
+    } else if (o.xTickLabels) {
       c.textAlign = 'center'; c.textBaseline = 'top';
       // On a narrow plot label every second (or third) tick, counted from zero, so that labels never touch.
       const step = xt.values.length > 1 ? Math.abs(xt.values[1] - xt.values[0]) : 1;

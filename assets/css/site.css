@@ -178,7 +178,7 @@ figure { margin: 0; }
 .static-figure img { display: block; width: 100%; max-width: 46rem; height: auto; margin-inline: auto; }
 figcaption { padding: .8rem 1.2rem 1rem; font-size: .9rem; color: var(--text-2); border-top: 1px solid var(--rule); }
 .static-figure figcaption { max-width: none; }
-.cite { margin-top: 1rem; background: var(--surface-2); border-radius: 10px; padding: 1rem 1.2rem; font: .82rem/1.55 var(--mono); overflow-x: auto; white-space: pre; }
+.cite { margin-top: 1rem; background: var(--surface-2); border-radius: 10px; padding: 1rem 1.2rem; font: .82rem/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Interactive figures */
 .viz {

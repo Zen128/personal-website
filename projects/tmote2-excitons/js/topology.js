@@ -1,5 +1,6 @@
 // The lowest exciton band of the four-state continuum model at θ = 3.0° as a function of the voltage:
-// maps over the moiré Brillouin zone, bandwidth and gap, and the phase diagram in the plane of twist angle and voltage.
+// maps over the moiré Brillouin zone, the lowest bands along a k path, bandwidth and gap, and the phase diagram in the
+// plane of twist angle and voltage.
 import { Frame, el, fetchU16, format, lutColor, onResize, onThemeChange, palette, pointerIn, richText, scaleLegend, slider,
   stateFromAddress, token, tooltip } from '../../../assets/js/viz.js';
 
@@ -13,13 +14,15 @@ export async function topologyPanel(rootNode, info, dataUrl) {
   const N = info.N;
   const voltages = info.V;
   const linear = (item) => (q) => item.min + (item.max - item.min) * q / 65535;
-  const [curvature, weight, energy, phaseBuffer, coarseWidth, coarseGap] = await Promise.all([
+  const [curvature, weight, energy, phaseBuffer, coarseWidth, coarseGap, bandEnergy, bandWeight] = await Promise.all([
     fetchU16(new URL(info.curvature.file, dataUrl), linear(info.curvature)),
     fetchU16(new URL(info.weight_bt.file, dataUrl), linear(info.weight_bt)),
     fetchU16(new URL(info.energy.file, dataUrl), linear(info.energy)),
     fetch(new URL(info.phase.chern.file, dataUrl)).then((response) => response.arrayBuffer()),
     fetchU16(new URL(info.phase.coarse.bandwidth.file, dataUrl), linear(info.phase.coarse.bandwidth)),
     fetchU16(new URL(info.phase.coarse.gap_global.file, dataUrl), linear(info.phase.coarse.gap_global)),
+    fetchU16(new URL(info.bands.energy.file, dataUrl), linear(info.bands.energy)),
+    fetchU16(new URL(info.bands.weight_bt.file, dataUrl), linear(info.bands.weight_bt)),
   ]);
   const phase = new Int8Array(phaseBuffer);
   const [thetaFrom, thetaTo, thetaCount] = info.phase.chern.theta;
@@ -56,6 +59,8 @@ export async function topologyPanel(rootNode, info, dataUrl) {
     spec.canvas = el('canvas', { class: 'interactive', role: 'img', 'aria-label': `${spec.name} of the lowest band over the moiré Brillouin zone` });
     spec.node = el('div', { class: 'map' }, el('h4', { html: spec.title }), spec.canvas, spec.legend);
   }
+  const bandsCanvas = el('canvas', { class: 'interactive', role: 'img', 'aria-label': 'The lowest exciton bands along a path through the moiré Brillouin zone' });
+  const bandsLegend = scaleLegend('<span class="ket">|bt⟩</span> weight', '0', '1', (p) => p.divergingLine);
   const lineCanvas = el('canvas', { class: 'interactive', role: 'img', 'aria-label': 'Bandwidth and global gap as a function of the voltage' });
   const phaseCanvas = el('canvas', { class: 'interactive', role: 'img', 'aria-label': 'Chern number of the lowest band as a function of twist angle and voltage' });
   const lineLegend = el('div', { class: 'legend' },
@@ -67,7 +72,9 @@ export async function topologyPanel(rootNode, info, dataUrl) {
 
   const left = el('div', {}, el('div', { class: 'tiles' }, tiles.chern.node, tiles.width.node, tiles.gap.node),
     el('div', { class: 'maps' }, ...mapSpecs.map((spec) => spec.node)),
-    el('p', { class: 'viz-note', html: 'Maps of the lowest band over the moiré Brillouin zone. The Berry curvature is in units of 2π/<i class="var">A</i><sub>MBZ</sub>, so that its average is <i class="var">C</i><sub>0</sub>; values beyond ±4 are shown at the end of the scale.' }));
+    el('p', { class: 'viz-note', html: 'Maps of the lowest band over the moiré Brillouin zone. The Berry curvature is in units of 2π/<i class="var">A</i><sub>MBZ</sub>, so that its average is <i class="var">C</i><sub>0</sub>; values beyond ±4 are shown at the end of the scale.' }),
+    el('p', { class: 'subhead', style: 'margin-top:1.4rem', text: 'The lowest exciton bands' }), bandsLegend, bandsCanvas,
+    el('p', { class: 'viz-note', html: 'Bands along the path <i class="var">κ</i><sub>b</sub>′–<i class="var">γ</i>–<i class="var">κ</i><sub>t</sub>–<i class="var">κ</i><sub>b</sub>–<i class="var">κ</i><sub>b</sub>′, with the energy measured from the minimum of the lowest band.' }));
   const right = el('div', {},
     el('p', { class: 'subhead', html: 'Bandwidth and global gap at <i class="var">θ</i> = 3.0°' }), lineLegend, lineCanvas,
     el('p', { class: 'subhead', style: 'margin-top:1.2rem', html: 'Chern number <i class="var">C</i><sub>0</sub> of the lowest band' }), phaseLegend, phaseCanvas,
@@ -172,6 +179,77 @@ export async function topologyPanel(rootNode, info, dataUrl) {
     });
     spec.canvas.addEventListener('pointerleave', () => tooltip.hide());
   }
+
+  // ---------------------------------------------------------------- bands along the k path
+  const bandCount = info.bands.count;
+  const pointCount = info.bands.points;
+  const bandAt = (data, band, k) => data[(index() * bandCount + band) * pointCount + k];
+  const pathLabels = { gamma: [{ i: 'γ' }], kappa_t: [{ i: 'κ' }, { sub: 't' }], kappa_b: [{ i: 'κ' }, { sub: 'b' }], kappa_b_prime: [{ i: 'κ' }, { sub: 'b' }, '′'] };
+  const bandsFrame = new Frame(bandsCanvas, {
+    height: (w) => Math.min(300, Math.max(210, w * 0.5)), margin: { l: 52, r: 14, t: 10, b: 30 },
+    x: [0, pointCount - 1], y: info.bands.window, yLabel: 'Energy (meV)', yTicks: 6,
+    xMarks: info.bands.x_positions.map((value, i) => ({ value, label: pathLabels[info.bands.labels[i]] })),
+  });
+  let bandHover = null;
+
+  function drawBands() {
+    const f = bandsFrame.resize();
+    const c = f.context;
+    f.clear();
+    f.grid();
+    c.strokeStyle = token('--grid');
+    c.lineWidth = 1;
+    c.beginPath();
+    for (const value of info.bands.x_positions.slice(1, -1)) {
+      const x = Math.round(f.sx(value)) + 0.5;
+      c.moveTo(x, f.rect.y); c.lineTo(x, f.rect.y + f.rect.h);
+    }
+    c.stroke();
+    const lut = palette().divergingLine;
+    f.clip(() => {
+      c.lineWidth = 2;
+      c.lineCap = 'round';
+      for (let band = bandCount - 1; band >= 0; band--) {
+        for (let k = 0; k < pointCount - 1; k++) {
+          c.strokeStyle = lutColor(lut, (bandAt(bandWeight, band, k) + bandAt(bandWeight, band, k + 1)) / 2);
+          c.beginPath();
+          c.moveTo(f.sx(k), f.sy(bandAt(bandEnergy, band, k)));
+          c.lineTo(f.sx(k + 1), f.sy(bandAt(bandEnergy, band, k + 1)));
+          c.stroke();
+        }
+      }
+      if (bandHover) {
+        const x = Math.round(f.sx(bandHover.k)) + 0.5;
+        c.strokeStyle = token('--cursor');
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(x, f.rect.y); c.lineTo(x, f.rect.y + f.rect.h);
+        c.stroke();
+        const y = f.sy(bandAt(bandEnergy, bandHover.band, bandHover.k));
+        c.beginPath(); c.arc(f.sx(bandHover.k), y, 6, 0, 2 * Math.PI); c.fillStyle = token('--surface'); c.fill();
+        c.beginPath(); c.arc(f.sx(bandHover.k), y, 4, 0, 2 * Math.PI);
+        c.fillStyle = lutColor(lut, bandAt(bandWeight, bandHover.band, bandHover.k)); c.fill();
+      }
+    });
+    f.axes();
+  }
+
+  bandsCanvas.addEventListener('pointermove', (event) => {
+    const [px, py] = pointerIn(bandsCanvas, event);
+    if (!bandsFrame.inside(px, py)) { bandHover = null; tooltip.hide(); drawBands(); return; }
+    const k = Math.min(pointCount - 1, Math.max(0, Math.round(bandsFrame.ix(px))));
+    const target = bandsFrame.iy(py);
+    let band = 0;
+    for (let b = 1; b < bandCount; b++) {
+      if (Math.abs(bandAt(bandEnergy, b, k) - target) < Math.abs(bandAt(bandEnergy, band, k) - target)) band = b;
+    }
+    bandHover = { k, band };
+    drawBands();
+    tooltip.show(event.clientX, event.clientY, [
+      ['meV above the minimum', format(bandAt(bandEnergy, band, k), 2)], ['|bt⟩ weight', format(bandAt(bandWeight, band, k), 2)],
+    ], band === 0 ? 'Lowest band' : `Band ${band + 1}`);
+  });
+  bandsCanvas.addEventListener('pointerleave', () => { bandHover = null; tooltip.hide(); drawBands(); });
 
   // ---------------------------------------------------------------- bandwidth and gap
   const low = Math.min(...info.gap_global, 0);
@@ -348,6 +426,7 @@ export async function topologyPanel(rootNode, info, dataUrl) {
   function redraw() {
     showTiles();
     for (const spec of mapSpecs) drawMap(spec);
+    drawBands();
     drawLines();
     drawPhase();
   }
@@ -383,5 +462,5 @@ export async function topologyPanel(rootNode, info, dataUrl) {
   voltageSlider.set(state.V);
   paintPhaseLegend();
   onResize(rootNode, redraw);
-  onThemeChange(() => { for (const spec of mapSpecs) spec.legend.paint(); paintPhaseLegend(); redraw(); });
+  onThemeChange(() => { for (const spec of mapSpecs) spec.legend.paint(); bandsLegend.paint(); paintPhaseLegend(); redraw(); });
 }
