@@ -160,15 +160,15 @@ section { margin-top: 4rem; }
 /* Project page */
 .project-head { margin-top: 3.5rem; }
 .project-head h1 { font-size: clamp(1.8rem, 3.8vw, 2.5rem); max-width: 52rem; }
-.project-head .authors { margin-top: 1rem; color: var(--text-2); font-size: .98rem; max-width: 52rem; }
-.project-head .lede { margin-top: 1.4rem; font-size: 1.13rem; max-width: 46rem; }
+.project-head .authors { margin-top: 1rem; color: var(--text-2); font-size: .98rem; }
+.project-head .lede { margin-top: 1.4rem; font-size: 1.13rem; }
 .takeaways { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; margin-top: 2rem; padding: 0; list-style: none; }
 .takeaways li { border-top: 2px solid var(--text); padding-top: .8rem; font-size: .98rem; color: var(--text-2); }
 .takeaways strong { display: block; color: var(--text); font-family: var(--serif); font-size: 1.1rem; margin-bottom: .25rem; }
 .toc { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 2rem; padding: 0; list-style: none; }
 .toc a { display: inline-block; padding: .3rem .8rem; border: 1px solid var(--rule); border-radius: 999px; font-size: .88rem; color: var(--text-2); text-decoration: none; background: var(--surface); }
 .toc a:hover { color: var(--text); border-color: var(--text-3); }
-.prose { max-width: 44rem; }
+.prose { max-width: none; }   /* text as wide as the figure boxes */
 .prose h2 { margin-bottom: .9rem; }
 .prose h3 { margin: 2rem 0 .6rem; }
 .step { font: 600 .78rem/1 var(--sans); letter-spacing: .09em; text-transform: uppercase; color: var(--text-3); margin-bottom: .7rem; }
@@ -187,7 +187,7 @@ figcaption { padding: .8rem 1.2rem 1rem; font-size: .9rem; color: var(--text-2);
 }
 .viz-head { padding: 1.1rem 1.3rem .2rem; }
 .viz-head h3 { font-family: var(--sans); font-size: 1rem; font-weight: 650; letter-spacing: 0; }
-.viz-head p { margin: .25rem 0 0; color: var(--text-2); font-size: .9rem; max-width: 46rem; }
+.viz-head p { margin: .25rem 0 0; color: var(--text-2); font-size: .9rem; }
 .viz-controls { display: flex; flex-wrap: wrap; gap: .7rem 1.6rem; align-items: center; padding: .9rem 1.3rem 0; }
 .control { display: flex; align-items: center; gap: .6rem; font-size: .88rem; color: var(--text-2); }
 .control > .label { white-space: nowrap; }
