@@ -73,10 +73,10 @@ export async function topologyPanel(rootNode, info, dataUrl) {
   const INK = '#1b1b1a';      // marks on the phase diagram, in both themes
 
   const left = el('div', {}, controls, el('div', { class: 'tiles' }, tiles.chern.node, tiles.width.node, tiles.gap.node),
-    el('div', { class: 'maps' }, ...mapSpecs.map((spec) => spec.node)),
-    el('p', { class: 'viz-note', html: 'Maps of the lowest band over the moiré Brillouin zone. The Berry curvature is in units of 2π/<i class="var">A</i><sub>MBZ</sub>, so that its average is <i class="var">C</i><sub>0</sub>; values beyond ±4 are shown at the end of the scale.' }),
-    el('p', { class: 'subhead', style: 'margin-top:1.4rem', text: 'The lowest exciton bands' }), bandsLegend, bandsCanvas,
-    el('p', { class: 'viz-note', html: 'Bands along the path <i class="var">κ</i><sub>b</sub>′–<i class="var">γ</i>–<i class="var">κ</i><sub>t</sub>–<i class="var">κ</i><sub>b</sub>–<i class="var">κ</i><sub>b</sub>′, with the energy measured from the minimum of the lowest band.' }));
+    el('p', { class: 'subhead', text: 'The lowest exciton bands' }), bandsLegend, bandsCanvas,
+    el('p', { class: 'viz-note', html: 'Bands along the path <i class="var">κ</i><sub>b</sub>′–<i class="var">γ</i>–<i class="var">κ</i><sub>t</sub>–<i class="var">κ</i><sub>b</sub>–<i class="var">κ</i><sub>b</sub>′, with the energy measured from the minimum of the lowest band.' }),
+    el('div', { class: 'maps', style: 'margin-top:1.4rem' }, ...mapSpecs.map((spec) => spec.node)),
+    el('p', { class: 'viz-note', html: 'Maps of the lowest band over the moiré Brillouin zone. The Berry curvature is in units of 2π/<i class="var">A</i><sub>MBZ</sub>, so that its average is <i class="var">C</i><sub>0</sub>; values beyond ±4 are shown at the end of the scale.' }));
   const phaseNote = el('p', { class: 'viz-note', html: 'Click or drag in either plot to set the voltage. The maps are shown along the dashed line, <i class="var">θ</i> = 3.0°.' });
   const right = el('div', {},
     el('p', { class: 'subhead', html: 'Bandwidth and global gap at <i class="var">θ</i> = 3.0°' }), lineLegend, lineCanvas,
@@ -85,7 +85,7 @@ export async function topologyPanel(rootNode, info, dataUrl) {
   rootNode.append(
     el('div', { class: 'viz-head' },
       el('h3', { html: 'The lowest exciton band across the <span class="ket">|bb⟩</span>–<span class="ket">|bt⟩</span> resonance' }),
-      el('p', { html: 'Four-state exciton continuum model at <i class="var">θ</i> = 3.0° with a strain-induced splitting <i class="var">S</i> = 4 meV and a valley Zeeman splitting of 4 meV. Move the voltage through the window 54–70 meV to see the band become flat and topological. The scroll wheel over the maps and the bands also changes the voltage.' })),
+      el('p', { html: 'Four-state exciton continuum model at <i class="var">θ</i> = 3.0° with a strain-induced splitting <i class="var">S</i> = 4 meV and a valley Zeeman splitting of 4 meV. Move the voltage through the window 54–70 meV to see the band become flat and topological. The scroll wheel over the band plot also changes the voltage.' })),
     el('div', { class: 'viz-body' }, el('div', { class: 'topo-grid' }, left, right)));
 
   // ---------------------------------------------------------------- Brillouin-zone maps
@@ -477,7 +477,7 @@ export async function topologyPanel(rootNode, info, dataUrl) {
   });
   voltageSlider.input.addEventListener('pointerdown', () => { if (timer) stop(); });
 
-  // The scroll wheel over the maps and the bands steps the voltage; at either end of the range the page scrolls on.
+  // The scroll wheel over the band plot steps the voltage; at either end of the range the page scrolls on.
   let wheelSum = 0;
   function onWheel(event) {
     if (event.ctrlKey) return;
@@ -492,7 +492,7 @@ export async function topologyPanel(rootNode, info, dataUrl) {
     setVoltage(state.V + Math.sign(wheelSum));
     wheelSum = 0;
   }
-  for (const canvas of [...mapSpecs.map((spec) => spec.canvas), bandsCanvas]) canvas.addEventListener('wheel', onWheel, { passive: false });
+  bandsCanvas.addEventListener('wheel', onWheel, { passive: false });
 
   state.V = Math.min(voltages[voltages.length - 1], Math.max(voltages[0], Math.round(state.V)));
   voltageSlider.set(state.V);
