@@ -477,14 +477,28 @@ export async function topologyPanel(rootNode, info, dataUrl) {
   });
   voltageSlider.input.addEventListener('pointerdown', () => { if (timer) stop(); });
 
-  // The scroll wheel over the band plot steps the voltage; at either end of the range the page scrolls on.
+  // The scroll wheel over the band plot steps the voltage. One scroll gesture (wheel events less than WHEEL_PAUSE apart)
+  // belongs either to the figure or to the page: a gesture that changes the voltage stops at the end of the range and does
+  // not scroll the page, and a gesture that started on the page does not change the voltage when the plot passes under it.
+  const WHEEL_PAUSE = 300;
   let wheelSum = 0;
+  let wheelTime = -Infinity;
+  let wheelOwner = null;
+  window.addEventListener('wheel', (event) => {
+    const now = performance.now();
+    if (now - wheelTime > WHEEL_PAUSE) wheelOwner = null;
+    wheelTime = now;
+    if (wheelOwner == null && event.target !== bandsCanvas) wheelOwner = 'page';
+  }, { capture: true, passive: true });
   function onWheel(event) {
     if (event.ctrlKey) return;
     const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
-    const end = delta > 0 ? voltages[voltages.length - 1] : voltages[0];
-    if (!delta || state.V === end) { wheelSum = 0; return; }
+    if (!delta) return;
+    const atEnd = state.V === (delta > 0 ? voltages[voltages.length - 1] : voltages[0]);
+    if (wheelOwner == null) wheelOwner = atEnd ? 'page' : 'figure';
+    if (wheelOwner === 'page') return;
     event.preventDefault();
+    if (atEnd) { wheelSum = 0; return; }
     if (timer) stop();
     wheelSum += delta;
     if (Math.abs(wheelSum) < 30) return;
