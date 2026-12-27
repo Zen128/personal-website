@@ -211,7 +211,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
 }
 .readout b { color: var(--text); font-weight: 600; }
 .scan-row { display: grid; grid-template-columns: auto 1fr; align-items: center; margin-top: .7rem; font-size: .86rem; color: var(--text-2); }
-.scan-row span { justify-self: end; padding-right: .5rem; white-space: nowrap; }
+.scan-row span { justify-self: start; white-space: nowrap; font-size: .8rem; color: var(--text); }   /* in line with the name of the colour scale above */
 .scale { display: flex; align-items: center; gap: .5rem; font-size: .8rem; color: var(--text-2); margin-top: .5rem; }
 .scale canvas { width: auto; flex: 1 1 2rem; min-width: 2rem; max-width: 9rem; height: .6rem; border-radius: 3px; }
 .scale span { white-space: nowrap; }
