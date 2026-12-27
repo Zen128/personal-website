@@ -308,13 +308,13 @@ export function spectrumPanel(rootNode, config) {
   function track(event) {
     if (!map) return;
     const [px, py] = pointerIn(overlay, event);
-    if (!mapFrame.inside(px, py)) { if (hover != null) { hover = null; drawCut(); drawOverlay(); showReadout(); } return; }
-    hover = mapFrame.iy(py);
+    // Outside the map the cut still follows the pointer along x, so that a fast move across an edge ends at that edge.
+    hover = mapFrame.inside(px, py) ? mapFrame.iy(py) : null;
     moveCursor(columnAt(mapFrame.ix(px)));
   }
   overlay.addEventListener('pointermove', track);
   overlay.addEventListener('pointerdown', track);
-  overlay.addEventListener('pointerleave', () => { hover = null; if (map) { drawCut(); drawOverlay(); showReadout(); } });
+  overlay.addEventListener('pointerleave', (event) => { if (map) { hover = null; moveCursor(columnAt(mapFrame.ix(pointerIn(overlay, event)[0]))); } });
   scan.addEventListener('input', () => { if (map) moveCursor(scanValue(Number(scan.value))); });
   onResize(grid, redraw);
   onThemeChange(() => { legend.paint(); redraw(); });
