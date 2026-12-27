@@ -102,43 +102,25 @@ export const tooltip = {
 };
 
 // ---------------------------------------------------------------- colour scales
-function hexToRgb(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-
-function ramp(stops) {
+// The colour tables of the paper's figures (matplotlib), 256 entries each: Blues for the spectra (on a square-root scale),
+// coolwarm for layer weights, Berry curvature and Chern numbers. They are the same in the light and in the dark theme.
+function table(hex) {
   const lut = new Uint8ClampedArray(256 * 3);
-  for (let i = 0; i < 256; i++) {
-    const t = i / 255;
-    let k = 0;
-    while (k < stops.length - 2 && t > stops[k + 1][0]) k++;
-    const [t0, c0] = stops[k];
-    const [t1, c1] = stops[k + 1];
-    const u = Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
-    const a = hexToRgb(c0);
-    const b = hexToRgb(c1);
-    for (let c = 0; c < 3; c++) lut[3 * i + c] = a[c] + (b[c] - a[c]) * u;
-  }
+  for (let i = 0; i < lut.length; i++) lut[i] = parseInt(hex.substr(2 * i, 2), 16);
   return lut;
 }
+const BLUES = table('f7fbfff6fafff5fafef5f9fef4f9fef3f8fef2f8fdf2f7fdf1f7fdf0f6fdeff6fceef5fceef5fcedf4fcecf4fbebf3fbeaf3fbeaf2fbe9f2fae8f1fae7f1fae7f0fae6f0f9e5eff9e4eff9e3eef9e3eef8e2edf8e1edf8e0ecf8dfecf7dfebf7deebf7ddeaf7dceaf6dce9f6dbe9f6dae8f6d9e8f5d9e7f5d8e7f5d7e6f5d6e6f4d6e5f4d5e5f4d4e4f4d3e4f3d3e3f3d2e3f3d1e2f3d0e2f2d0e1f2cfe1f2cee0f2cde0f1cddff1ccdff1cbdef1cadef0caddf0c9ddf0c8dcf0c7dcefc7dbefc6dbefc4daeec3daeec2d9eec1d9edbfd8edbed8ecbdd7ecbcd7ebbad6ebb9d6eab8d5eab7d4eab5d4e9b4d3e9b3d3e8b2d2e8b0d2e7afd1e7aed1e7add0e6abd0e6aacfe5a9cfe5a8cee4a6cee4a5cde3a4cce3a3cce3a1cbe2a0cbe29fcae19dcae19cc9e19ac8e099c7e097c6df95c5df94c4df92c4de91c3de8fc2de8dc1dd8cc0dd8abfdd89bedc87bddc85bcdc84bcdb82bbdb81badb7fb9da7db8da7cb7da7ab6d979b5d977b5d975b4d874b3d872b2d871b1d76fb0d76dafd76caed66aaed669add568acd566abd465aad464a9d363a8d361a7d260a7d25fa6d15da5d15ca4d05ba3d05aa2cf58a1cf57a0ce56a0ce549fcd539ecd529dcc519ccc4f9bcb4e9acb4d99ca4b98ca4a98c94997c94896c84695c84594c74493c74292c64191c64090c53f8fc53e8ec43d8dc43c8cc33b8bc23a8ac23989c13888c13787c03686c03585bf3484bf3383be3282be3181bd3080bd2f7fbc2e7ebc2d7dbb2c7cba2b7bba2a7ab92979b92777b82676b82575b72474b72373b62272b62171b52070b4206fb41f6eb31e6db21d6cb11c6bb01c6ab01b69af1a68ae1967ad1966ad1865ac1764ab1663aa1562a91561a91460a8135fa7125ea6125da6115ca5105ba40f5aa30e59a20e58a20d57a10c56a00b559f0a549e0a539e09529d08519c08509b084f99084e98084d96084c95084b93084a9108499008488e08478d08468b08458a084488084387084285084184084082083e81083d7f083c7d083b7c083a7a08397908387708377608367408357308347108337008326e08316d08306b');
+const COOLWARM = table('3b4cc03c4ec23d50c33e51c53f53c64055c84257c94358cb445acc455cce465ecf485fd14961d24a63d34b64d54c66d64e68d84f69d9506bda516ddb536edd5470de5572df5673e05875e15977e35a78e45b7ae55d7ce65e7de75f7fe86180e96282ea6384eb6485ec6687ed6788ee688aef6a8bef6b8df06c8ff16e90f26f92f37093f37295f47396f57597f67699f6779af7799cf87a9df87b9ff97da0f97ea1fa80a3fa81a4fb82a6fb84a7fc85a8fc86a9fc88abfd89acfd8badfd8caffe8db0fe8fb1fe90b2fe92b4fe93b5fe94b6ff96b7ff97b8ff98b9ff9abbff9bbcff9dbdff9ebeff9fbfffa1c0ffa2c1ffa3c2fea5c3fea6c4fea7c5fea9c6fdaac7fdabc8fdadc9fdaec9fcafcafcb1cbfcb2ccfbb3cdfbb5cdfab6cefab7cff9b9d0f9bad0f8bbd1f8bcd2f7bed2f6bfd3f6c0d4f5c1d4f4c3d5f4c4d5f3c5d6f2c6d6f1c7d7f0c9d7f0cad8efcbd8eeccd9edcdd9eccedaebcfdaead1dae9d2dbe8d3dbe7d4dbe6d5dbe5d6dce4d7dce3d8dce2d9dce1dadce0dbdcdedcdddddddcdcdedcdbdfdbd9e0dbd8e1dad6e2dad5e3d9d3e4d9d2e5d8d1e6d7cfe7d7cee8d6cce9d5cbead5c9ead4c8ebd3c6ecd3c5edd2c3edd1c2eed0c0efcfbfefcebdf0cdbbf1cdbaf1ccb8f2cbb7f2cab5f2c9b4f3c8b2f3c7b1f4c6aff4c5adf5c4acf5c2aaf5c1a9f5c0a7f6bfa6f6bea4f6bda2f7bca1f7ba9ff7b99ef7b89cf7b79bf7b599f7b497f7b396f7b194f7b093f7af91f7ad90f7ac8ef7aa8cf7a98bf7a889f7a688f6a586f6a385f6a283f5a081f59f80f59d7ef59c7df49a7bf4987af39778f39577f39475f29274f29072f18f71f18d6ff08b6ef08a6cef886bee8669ee8468ed8366ec8165ec7f63eb7d62ea7b60e97a5fe9785de8765ce7745be67259e57058e46e56e36c55e36b54e26952e16751e0654fdf634ede614ddd5f4bdc5d4ada5a49d95847d85646d75445d65244d55042d44e41d24b40d1493fd0473dcf453ccd423bcc403acb3e38ca3b37c83836c73635c53334c43032c32e31c12b30c0282fbe242ebd1f2dbb1b2cba162bb8122ab70d28b50927b40426');
 
-/** Colour tables for the current theme. Sequential: one hue, fading into the surface at zero. Diverging: blue, neutral, red;
- *  divergingLine is the same for lines, with a mid grey that stays visible on the surface. */
+/** Colour tables. sequential: Blues; diverging (maps) and divergingLine (lines): coolwarm. */
 export function palette() {
-  const surface = token('--surface') || (isDark() ? '#1c1c1b' : '#ffffff');
-  if (isDark()) {
-    return {
-      sequential: ramp([[0, surface], [0.16, '#0e3d7e'], [0.36, '#1757ac'], [0.56, '#257de0'], [0.78, '#6aabf1'], [1, '#cce3fd']]),
-      diverging: ramp([[0, '#84b9f3'], [0.25, '#257de0'], [0.42, '#1f3a5c'], [0.5, '#383838'], [0.58, '#5c2627'], [0.75, '#dc3c3d'], [1, '#f5a3a3']]),
-      divergingLine: ramp([[0, '#84b9f3'], [0.25, '#338ced'], [0.5, '#8f8d88'], [0.75, '#e5484d'], [1, '#f5a3a3']]),
-    };
-  }
-  return {
-    sequential: ramp([[0, surface], [0.12, '#cce3fd'], [0.3, '#9dc8f7'], [0.5, '#519ced'], [0.7, '#257de0'], [0.86, '#1757ac'], [1, '#0e3d7e']]),
-    diverging: ramp([[0, '#0f4a96'], [0.25, '#338ced'], [0.42, '#b6d5f8'], [0.5, '#efefef'], [0.58, '#f8c4c4'], [0.75, '#ec4647'], [1, '#a3181b']]),
-    divergingLine: ramp([[0, '#0f4a96'], [0.25, '#257de0'], [0.5, '#8a8883'], [0.75, '#e5484d'], [1, '#a3181b']]),
-  };
+  return { sequential: BLUES, diverging: COOLWARM, divergingLine: COOLWARM };
+}
+
+/** Black or white, whichever is easier to read on entry t of a colour table. */
+export function inkOn(lut, t) {
+  const i = 3 * Math.round(255 * Math.min(1, Math.max(0, t)));
+  return 0.299 * lut[i] + 0.587 * lut[i + 1] + 0.114 * lut[i + 2] > 150 ? '#000000' : '#ffffff';
 }
 
 export function lutColor(lut, t) {

@@ -1,7 +1,7 @@
 // The lowest exciton band of the four-state continuum model at θ = 3.0° as a function of the voltage:
 // maps over the moiré Brillouin zone, the lowest bands along a k path, bandwidth and gap, and the phase diagram in the
 // plane of twist angle and voltage.
-import { Frame, el, fetchU16, format, lutColor, onResize, onThemeChange, palette, pointerIn, richText, scaleLegend, slider,
+import { Frame, el, fetchU16, format, inkOn, lutColor, onResize, onThemeChange, palette, pointerIn, richText, scaleLegend, slider,
   stateFromAddress, token, tooltip } from '../../../assets/js/viz.js';
 
 const SQRT3 = Math.sqrt(3);
@@ -33,7 +33,7 @@ export async function topologyPanel(rootNode, info, dataUrl) {
   const playButton = el('button', { class: 'play', type: 'button', 'aria-label': 'Sweep the voltage', html: PLAY });
   const voltageSlider = slider('Voltage <i class="var">V</i><sub>E</sub>',
     { min: voltages[0], max: voltages[voltages.length - 1], step: 1, value: state.V, digits: 0, unit: 'meV' }, (value) => setVoltage(value));
-  const controls = el('div', { class: 'viz-controls' }, playButton, voltageSlider);
+  const controls = el('div', { class: 'topo-controls' }, playButton, voltageSlider);
 
   const tile = (labelHtml) => {
     const value = el('div', { class: 'value' });
@@ -68,9 +68,11 @@ export async function topologyPanel(rootNode, info, dataUrl) {
     el('span', { html: '<span class="key" style="border-color:var(--series-2)"></span><i class="var">Δ</i><sub>glob</sub>' }),
     el('span', { html: '<span class="swatch" style="background:var(--accent-soft)"></span><i class="var">C</i><sub>0</sub> = 1' }));
   const phaseLegend = el('div', { class: 'legend' });
-  const phaseTones = { '-1': 0.2, 0: 0.5, 1: 0.8, 2: 1 };
+  const phaseTones = { '-1': 0.25, 0: 0.5, 1: 0.75, 2: 1 };   // five levels of coolwarm, as in the paper
+  const UNRESOLVED = [211, 211, 211];
+  const INK = '#1b1b1a';      // marks on the phase diagram, in both themes
 
-  const left = el('div', {}, el('div', { class: 'tiles' }, tiles.chern.node, tiles.width.node, tiles.gap.node),
+  const left = el('div', {}, controls, el('div', { class: 'tiles' }, tiles.chern.node, tiles.width.node, tiles.gap.node),
     el('div', { class: 'maps' }, ...mapSpecs.map((spec) => spec.node)),
     el('p', { class: 'viz-note', html: 'Maps of the lowest band over the moiré Brillouin zone. The Berry curvature is in units of 2π/<i class="var">A</i><sub>MBZ</sub>, so that its average is <i class="var">C</i><sub>0</sub>; values beyond ±4 are shown at the end of the scale.' }),
     el('p', { class: 'subhead', style: 'margin-top:1.4rem', text: 'The lowest exciton bands' }), bandsLegend, bandsCanvas,
@@ -83,8 +85,8 @@ export async function topologyPanel(rootNode, info, dataUrl) {
   rootNode.append(
     el('div', { class: 'viz-head' },
       el('h3', { html: 'The lowest exciton band across the <span class="ket">|bb⟩</span>–<span class="ket">|bt⟩</span> resonance' }),
-      el('p', { html: 'Four-state exciton continuum model at <i class="var">θ</i> = 3.0° with a strain-induced splitting <i class="var">S</i> = 4 meV and a valley Zeeman splitting of 4 meV. Move the voltage through the window 54–70 meV to see the band become flat and topological.' })),
-    controls, el('div', { class: 'viz-body' }, el('div', { class: 'topo-grid' }, left, right)));
+      el('p', { html: 'Four-state exciton continuum model at <i class="var">θ</i> = 3.0° with a strain-induced splitting <i class="var">S</i> = 4 meV and a valley Zeeman splitting of 4 meV. Move the voltage through the window 54–70 meV to see the band become flat and topological. The scroll wheel over the maps and the bands also changes the voltage.' })),
+    el('div', { class: 'viz-body' }, el('div', { class: 'topo-grid' }, left, right)));
 
   // ---------------------------------------------------------------- Brillouin-zone maps
   const [b1, b2] = info.B;
@@ -155,13 +157,14 @@ export async function topologyPanel(rootNode, info, dataUrl) {
     c.lineWidth = 1.5;
     c.stroke();
     const ink = token('--text-2');
-    c.fillStyle = token('--text');
+    const centre = inkOn(lut, tone(sample(spec, 0, 0)));
+    c.fillStyle = centre;
     c.beginPath();
     c.arc(g.cx, g.cy, 2, 0, 2 * Math.PI);
     c.fill();
     const label = (parts, angle, distance, dy = 4) => richText(c, parts, g.cx + distance * Math.cos(angle * Math.PI / 180),
       g.cy - distance * Math.sin(angle * Math.PI / 180) + dy, { align: 'center', size: 12, color: ink });
-    richText(c, [{ i: 'γ' }], g.cx, g.cy + 15, { align: 'center', size: 12, color: token('--text') });
+    richText(c, [{ i: 'γ' }], g.cx, g.cy + 15, { align: 'center', size: 12, color: centre });
     label([{ i: 'κ' }, { sub: 't' }], 150, g.R + 13);
     label([{ i: 'κ' }, { sub: 'b' }], 210, g.R + 13);
     label([{ i: 'κ' }, { sub: 'b' }, '′'], 330, g.R + 13);
@@ -367,21 +370,21 @@ export async function topologyPanel(rootNode, info, dataUrl) {
     const W = Math.round(f.rect.w * ratio);
     const H = Math.round(f.rect.h * ratio);
     const image = c.createImageData(W, H);
-    const neutral = 3 * Math.round(255 * phaseTones[0]);
     for (let py = 0; py < H; py++) {
       const V = f.iy(f.rect.y + (py + 0.5) / ratio);
       for (let px = 0; px < W; px++) {
         const value = phaseCell(f.ix(f.rect.x + (px + 0.5) / ratio), V);
-        const k = value == null ? neutral : 3 * Math.round(255 * phaseTones[value]);
         const o = 4 * (py * W + px);
-        image.data[o] = lut[k]; image.data[o + 1] = lut[k + 1]; image.data[o + 2] = lut[k + 2]; image.data[o + 3] = 255;
+        if (value == null) image.data.set(UNRESOLVED, o);
+        else { const k = 3 * Math.round(255 * phaseTones[value]); image.data[o] = lut[k]; image.data[o + 1] = lut[k + 1]; image.data[o + 2] = lut[k + 2]; }
+        image.data[o + 3] = 255;
       }
     }
     c.putImageData(image, Math.round(f.rect.x * ratio), Math.round(f.rect.y * ratio));
     f.clip(() => {
       const x = f.sx(info.theta);
       c.setLineDash([6, 4]);
-      c.strokeStyle = token('--text-2');
+      c.strokeStyle = INK;
       c.lineWidth = 1.5;
       c.beginPath();
       c.moveTo(x, f.rect.y); c.lineTo(x, f.rect.y + f.rect.h);
@@ -391,8 +394,8 @@ export async function topologyPanel(rootNode, info, dataUrl) {
     f.axes();
     const x = f.sx(info.theta);              // marker last and unclipped, so that it stays whole at 40 and 80 meV
     const y = f.sy(state.V);
-    c.beginPath(); c.arc(x, y, 7, 0, 2 * Math.PI); c.fillStyle = token('--surface'); c.fill();
-    c.beginPath(); c.arc(x, y, 4.5, 0, 2 * Math.PI); c.fillStyle = token('--cursor'); c.fill();
+    c.beginPath(); c.arc(x, y, 7, 0, 2 * Math.PI); c.fillStyle = '#ffffff'; c.fill();
+    c.beginPath(); c.arc(x, y, 4.5, 0, 2 * Math.PI); c.fillStyle = INK; c.fill();
   }
 
   function paintPhaseLegend() {
@@ -473,6 +476,23 @@ export async function topologyPanel(rootNode, info, dataUrl) {
     }, 160);
   });
   voltageSlider.input.addEventListener('pointerdown', () => { if (timer) stop(); });
+
+  // The scroll wheel over the maps and the bands steps the voltage; at either end of the range the page scrolls on.
+  let wheelSum = 0;
+  function onWheel(event) {
+    if (event.ctrlKey) return;
+    const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
+    const end = delta > 0 ? voltages[voltages.length - 1] : voltages[0];
+    if (!delta || state.V === end) { wheelSum = 0; return; }
+    event.preventDefault();
+    if (timer) stop();
+    wheelSum += delta;
+    if (Math.abs(wheelSum) < 30) return;
+    tooltip.hide();
+    setVoltage(state.V + Math.sign(wheelSum));
+    wheelSum = 0;
+  }
+  for (const canvas of [...mapSpecs.map((spec) => spec.canvas), bandsCanvas]) canvas.addEventListener('wheel', onWheel, { passive: false });
 
   state.V = Math.min(voltages[voltages.length - 1], Math.max(voltages[0], Math.round(state.V)));
   voltageSlider.set(state.V);

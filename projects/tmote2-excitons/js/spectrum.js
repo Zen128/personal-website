@@ -6,6 +6,8 @@ import { Frame, el, format, heatmap, onResize, onThemeChange, palette, pointerIn
 const OMEGA_LABEL = ['Energy ', { i: 'ω' }, ' (meV)'];
 const A_LABEL = [{ i: 'A' }, '(', { i: 'ω' }, ') (meV', { sup: '−1' }, ')'];
 const stacked = window.matchMedia('(max-width: 720px)');
+const THUMB = 8;            // half the width of a slider thumb, in px
+const INK = '#1b1b1a';      // marks on the map, which has the paper's light colour table in both themes
 
 /**
  * config:
@@ -111,15 +113,17 @@ export function spectrumPanel(rootNode, config) {
     mapFrame.y = view.y;
     mapFrame.options.xLabel = config.axis(state).label;
     mapFrame.resize();
+    // the slider below spans the x axis of the map, so that its thumb sits under the cut
+    scanRow.style.gridTemplateColumns = `${mapFrame.rect.x - THUMB}px ${mapFrame.rect.w + 2 * THUMB}px`;
     mapFrame.clear();
     const lut = palette().sequential;
     heatmap(mapFrame, map.data, { columns: map.columns, rows: map.rows, y0: map.y0, y1: map.y1, lut,
-      tone: (value) => Math.sqrt(Math.max(0, value) / map.vmax) });
+      tone: (value) => Math.sqrt(Math.max(0, value) / map.vmax) });   // as in the paper: PowerNorm(0.5)
     const c = mapFrame.context;
     mapFrame.clip(() => {
       for (const line of (config.lines ? config.lines(state, map) : [])) {
-        c.strokeStyle = token('--text-2');
-        c.globalAlpha = 0.55;
+        c.strokeStyle = INK;
+        c.globalAlpha = 0.45;
         c.lineWidth = 1;
         c.beginPath();
         line.forEach(([x, y], i) => (i ? c.lineTo(mapFrame.sx(x), mapFrame.sy(y)) : c.moveTo(mapFrame.sx(x), mapFrame.sy(y))));
@@ -128,7 +132,7 @@ export function spectrumPanel(rootNode, config) {
       }
       for (const mark of (config.marks ? config.marks(state) : [])) {
         c.font = `12px ${token('--sans')}`;
-        c.fillStyle = token('--text');
+        c.fillStyle = '#000000';
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.fillText(mark.text, mapFrame.sx(mark.x), mapFrame.sy(mark.y));
@@ -214,7 +218,7 @@ export function spectrumPanel(rootNode, config) {
     const r = mapFrame.rect;
     c.clearRect(0, 0, mapFrame.width, mapFrame.height);
     const x = Math.round(mapFrame.sx(map.columns[cursor])) + 0.5;
-    c.strokeStyle = token('--cursor');
+    c.strokeStyle = INK;
     c.lineWidth = 1;
     c.beginPath();
     c.moveTo(x, r.y); c.lineTo(x, r.y + r.h);
@@ -225,7 +229,7 @@ export function spectrumPanel(rootNode, config) {
     c.fill();
     if (hover != null) {
       const y = Math.round(mapFrame.sy(hover)) + 0.5;
-      c.strokeStyle = token('--text-3');
+      c.strokeStyle = 'rgba(27, 27, 26, 0.45)';
       c.beginPath();
       c.moveTo(r.x, y); c.lineTo(r.x + r.w, y);
       c.stroke();
@@ -291,7 +295,7 @@ export function spectrumPanel(rootNode, config) {
     map = { ...next, peak };
     body.style.opacity = '1';
     scan.max = map.columns.length - 1;
-    scanLabel.innerHTML = `Cut at ${config.axis(state).name}`;
+    scanLabel.innerHTML = config.axis(state).name;
     scan.setAttribute('aria-label', `Position of the cut along ${config.axis(state).name.replace(/<[^>]+>/g, '')}`);
     cursor = columnAt(state.x);
     scan.value = scanValue(cursor);
