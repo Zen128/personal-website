@@ -70,13 +70,14 @@ export async function edgePanel(rootNode, info, dataUrl) {
       el('p', { class: 'viz-note', html: 'Energies are measured from the top of the bulk lowest band. A state counts as an edge state when its weight within two moiré periods of one wall exceeds that at the other wall by more than 0.5. The absorption is normalized so that the oscillator strength of all 1s exciton states adds up to one.' })));
 
   // ---------------------------------------------------------------- strip spectrum
+  const plotHeight = () => Math.min(460, Math.max(330, stripCanvas.clientWidth * 0.75));      // the same for both plots: shared energy axis
   const kLabel = [{ i: 'k' }, { sub: 'x' }, { i: 'a' }, { sub: 'M' }];
   const stripFrame = new Frame(stripCanvas, {
-    height: 330, margin: { l: 52, r: 12, t: 10, b: 44 }, x: [-1, 1], y: [yLow, yHigh], yLabel: 'Energy (meV)', yTicks: 6, xLabel: kLabel,
+    height: plotHeight, margin: { l: 52, r: 12, t: 10, b: 44 }, x: [-1, 1], y: [yLow, yHigh], yLabel: 'Energy (meV)', yTicks: 6, xLabel: kLabel,
     xMarks: [{ value: -1, label: ['−π'] }, { value: 0, label: ['0'] }, { value: 1, label: ['π'] }],
   });
   const absorptionFrame = new Frame(absorptionCanvas, {
-    height: 330, margin: { l: 16, r: 14, t: 10, b: 44 }, x: LOG_RANGE, y: [yLow, yHigh], yTicks: 6, yTickLabels: false,
+    height: plotHeight, margin: { l: 16, r: 14, t: 10, b: 44 }, x: LOG_RANGE, y: [yLow, yHigh], yTicks: 6, yTickLabels: false,
     xLabel: ['Absorption (meV', { sup: '−1' }, ')'],
     xMarks: [-5, -4, -3, -2, -1].map((power) => ({ value: power, label: ['10', { sup: `−${-power}` }] })),
   });

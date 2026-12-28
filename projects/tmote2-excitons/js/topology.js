@@ -185,7 +185,7 @@ export async function topologyPanel(rootNode, info, dataUrl) {
   const bandAt = (data, band, k) => data[(index() * bandCount + band) * pointCount + k];
   const pathLabels = { gamma: [{ i: 'γ' }], kappa_t: [{ i: 'κ' }, { sub: 't' }], kappa_b: [{ i: 'κ' }, { sub: 'b' }], kappa_b_prime: [{ i: 'κ' }, { sub: 'b' }, '′'] };
   const bandsFrame = new Frame(bandsCanvas, {
-    height: (w) => Math.min(300, Math.max(210, w * 0.5)), margin: { l: 52, r: 14, t: 10, b: 30 },
+    height: (w) => Math.min(420, Math.max(230, w * 0.68)), margin: { l: 52, r: 14, t: 10, b: 30 },
     x: [0, pointCount - 1], y: info.bands.window, yLabel: 'Energy (meV)', yTicks: 6,
     xMarks: info.bands.x_positions.map((value, i) => ({ value, label: pathLabels[info.bands.labels[i]] })),
   });
@@ -254,7 +254,7 @@ export async function topologyPanel(rootNode, info, dataUrl) {
   const low = Math.min(...info.gap_global, 0);
   const high = Math.max(...info.bandwidth);
   const lineFrame = new Frame(lineCanvas, {
-    height: (w) => Math.min(260, Math.max(190, w * 0.5)), margin: { l: 52, r: 12, t: 10, b: 42 },
+    height: (w) => Math.min(340, Math.max(240, w * 0.72)), margin: { l: 52, r: 12, t: 10, b: 42 },
     x: [voltages[0], voltages[voltages.length - 1]], y: [Math.floor(low - 0.5), Math.ceil(high + 0.5)],
     xLabel: ['Voltage ', { i: 'V' }, { sub: 'E' }, ' (meV)'], yLabel: 'Energy (meV)', xTicks: 5, yTicks: 5,
   });
