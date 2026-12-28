@@ -78,6 +78,78 @@ export function slider(labelHtml, { min, max, step, value, digits = 0, unit = ''
   return control;
 }
 
+const PLAY = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z" fill="currentColor"/></svg>';
+const PAUSE = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1h2.2v8H2zM5.8 1H8v8H5.8z" fill="currentColor"/></svg>';
+
+/** A slider with a play button that sweeps it to its upper end. `onInput(value)` is called for every change made by the
+ *  slider or the sweep. Returns { node, set(value), stop() }; `set` only moves the slider. */
+export function sweepSlider(labelHtml, options, onInput, interval = 160) {
+  const button = el('button', { class: 'play', type: 'button', 'aria-label': 'Sweep the voltage', html: PLAY });
+  const control = slider(labelHtml, options, onInput);
+  let timer = null;
+  const stop = () => {
+    if (!timer) return;
+    clearInterval(timer);
+    timer = null;
+    button.innerHTML = PLAY;
+    button.setAttribute('aria-label', 'Sweep the voltage');
+  };
+  const move = (value) => { control.set(value); onInput(value); };
+  button.addEventListener('click', () => {
+    if (timer) { stop(); return; }
+    if (Number(control.input.value) >= options.max) move(options.min);
+    button.innerHTML = PAUSE;
+    button.setAttribute('aria-label', 'Pause');
+    timer = setInterval(() => {
+      const value = Number(control.input.value);
+      if (value >= options.max) { stop(); return; }
+      move(value + options.step);
+    }, interval);
+  });
+  control.input.addEventListener('pointerdown', stop);
+  return { node: el('div', { class: 'sweep' }, button, control), set: control.set, stop };
+}
+
+// ---------------------------------------------------------------- scroll wheel as a stepper
+// One scroll gesture (wheel events less than WHEEL_PAUSE apart) belongs either to one figure or to the page: a gesture that
+// starts on a figure steps it, stops at the end of its range and never scrolls the page (also when it starts at that end),
+// and a gesture that started on the page does not step a figure that passes under the pointer.
+const WHEEL_PAUSE = 300;
+const WHEEL_STEP = 30;             // scrolled distance (px) per step
+const wheelTargets = new WeakSet();
+let wheelTime = -Infinity;
+let wheelOwner = null;             // null (undecided), 'page', or the element that steps
+
+/** The scroll wheel over `element` calls step(direction), direction = ±1 (down = +1); atEnd(direction) says whether the
+ *  range ends there. */
+export function wheelSteps(element, { atEnd, step }) {
+  if (!wheelSteps.listening) {
+    wheelSteps.listening = true;
+    window.addEventListener('wheel', (event) => {
+      const now = performance.now();
+      if (now - wheelTime > WHEEL_PAUSE) wheelOwner = null;
+      wheelTime = now;
+      if (wheelOwner == null && !wheelTargets.has(event.target)) wheelOwner = 'page';
+    }, { capture: true, passive: true });
+  }
+  wheelTargets.add(element);
+  let sum = 0;
+  element.addEventListener('wheel', (event) => {
+    if (event.ctrlKey) return;
+    const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
+    if (!delta) return;
+    const direction = Math.sign(delta);
+    if (wheelOwner == null) wheelOwner = element;
+    if (wheelOwner !== element) return;
+    event.preventDefault();
+    if (atEnd(direction)) { sum = 0; return; }
+    sum += delta;
+    if (Math.abs(sum) < WHEEL_STEP) return;
+    sum = 0;
+    step(direction);
+  }, { passive: false });
+}
+
 // ---------------------------------------------------------------- tooltip (one for the page)
 let tooltipNode = null;
 export const tooltip = {

@@ -1,6 +1,7 @@
 // Edge states of a hard-wall strip of the four-state continuum model: the strip spectrum along the edge and the absorption
-// under uniform illumination, for a set of voltages across the topological window.
-import { Frame, el, format, onResize, onThemeChange, pointerIn, segmented, slider, stateFromAddress, token, tooltip } from '../../../assets/js/viz.js';
+// under uniform illumination, for every voltage of the topology figure.
+import { Frame, el, format, onResize, onThemeChange, pointerIn, slider, stateFromAddress, sweepSlider, token, tooltip,
+  wheelSteps } from '../../../assets/js/viz.js';
 
 const EDGE_THRESHOLD = 0.5;          // |P_left − P_right| above which a state counts as an edge state
 const LOG_RANGE = [-5, -1];          // absorption axis, log10 of A in 1/meV
@@ -9,32 +10,45 @@ const SAMPLES = 480;
 const kindOf = (polarization) => (polarization > EDGE_THRESHOLD ? 1 : polarization < -EDGE_THRESHOLD ? -1 : 0);   // +1 left, −1 right, 0 bulk
 const colorOf = (kind) => (kind > 0 ? token('--series-1') : kind < 0 ? token('--series-2') : token('--text-3'));
 
-async function fetchRows(url, columns) {
+async function fetchBuffer(url) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${url}: ${response.status}`);
-  const values = new Float32Array(await response.arrayBuffer());
-  return { values, count: values.length / columns, columns };
+  return response.arrayBuffer();
 }
 
 export async function edgePanel(rootNode, info, dataUrl) {
   const state = stateFromAddress('edge', { V: 66, eta: 0.2 });
-  if (!info.V.includes(state.V)) state.V = 66;
+  const voltages = info.V;
+  state.V = Math.round(state.V);
+  if (!voltages.includes(state.V)) state.V = 66;
   state.eta = Math.min(0.5, Math.max(0.1, state.eta));
   const [yLow, yHigh] = info.window;
+
+  // Both tables hold all voltages: rows (k_x a_M / π, energy, left minus right edge weight) and (energy, f, edge flag).
+  const [stripBuffer, absorptionBuffer] = await Promise.all([
+    fetchBuffer(new URL(info.strip.file, dataUrl)), fetchBuffer(new URL(info.absorption.file, dataUrl))]);
+  const stripRaw = new Uint16Array(stripBuffer);
+  const stripAll = new Float32Array(stripRaw.length);
+  for (let i = 0; i < stripRaw.length; i++) {
+    const [low, high] = info.strip.ranges[i % 3];
+    stripAll[i] = low + (high - low) * stripRaw[i] / 65535;
+  }
+  const absorptionAll = new Float32Array(absorptionBuffer);
   const cache = new Map();
-  const load = (V) => {
+  const frameOf = (V) => {
     if (!cache.has(V)) {
       const frame = info.frames[String(V)];
-      cache.set(V, Promise.all([fetchRows(new URL(frame.strip, dataUrl), 3), fetchRows(new URL(frame.absorption, dataUrl), 3)])
-        .then(([strip, absorption]) => ({ strip, absorption, links: linkEdgeStates(strip), chern: frame.chern, gap: frame.gap })));
+      const rows = (table, [first, count]) => ({ values: table.subarray(3 * first, 3 * (first + count)), count });
+      const strip = rows(stripAll, frame.strip);
+      cache.set(V, { strip, absorption: rows(absorptionAll, frame.absorption), links: linkEdgeStates(strip), chern: frame.chern, gap: frame.gap });
     }
     return cache.get(V);
   };
-  let current = await load(state.V);
+  let current = frameOf(state.V);
 
   // ---------------------------------------------------------------- structure
-  const voltageControl = segmented('Voltage <i class="var">V</i><sub>E</sub> (meV)', info.V.map((V) => ({ value: V, label: String(V) })), state.V,
-    async (V) => { state.V = V; hover = null; current = await load(V); if (state.V === V) redraw(); });
+  const sweep = sweepSlider('Voltage <i class="var">V</i><sub>E</sub>',
+    { min: voltages[0], max: voltages[voltages.length - 1], step: 1, value: state.V, digits: 0, unit: 'meV' }, (value) => setVoltage(value));
   const etaControl = slider('Linewidth <i class="var">η</i>', { min: 0.1, max: 0.5, step: 0.05, value: state.eta, digits: 2, unit: 'meV' },
     (value) => { state.eta = value; drawAbsorption(); });
   const stripCanvas = el('canvas', { class: 'interactive', role: 'img', 'aria-label': 'Energies of the strip states as a function of the momentum along the edge' });
@@ -50,9 +64,9 @@ export async function edgePanel(rootNode, info, dataUrl) {
   rootNode.append(
     el('div', { class: 'viz-head' },
       el('h3', { text: 'Edge states of a strip' }),
-      el('p', { html: `Strip of the same continuum model, ${info.width_cells} moiré periods wide and bounded by hard walls, at <i class="var">θ</i> = 3.0°. Left: energies of the strip states as a function of the momentum <i class="var">k</i><sub><i class="var">x</i></sub> along the edge (the <i class="var">x</i> direction). Right: absorption under uniform illumination, which probes <i class="var">k</i><sub><i class="var">x</i></sub> = 0.` })),
-    el('div', { class: 'viz-controls' }, voltageControl, etaControl),
-    el('div', { class: 'viz-body' }, legend, el('div', { class: 'viz-grid', style: 'margin-top:.6rem' }, stripCanvas, absorptionCanvas), readout,
+      el('p', { html: `Strip of the same continuum model, ${info.width_cells} moiré periods wide and bounded by hard walls, at <i class="var">θ</i> = 3.0°. Left: energies of the strip states as a function of the momentum <i class="var">k</i><sub><i class="var">x</i></sub> along the edge (the <i class="var">x</i> direction). Right: absorption under uniform illumination, which probes <i class="var">k</i><sub><i class="var">x</i></sub> = 0. The scroll wheel over the left plot also changes the voltage.` })),
+    el('div', { class: 'viz-body' }, el('div', { class: 'viz-grid controls' }, sweep.node, etaControl), legend,
+      el('div', { class: 'viz-grid', style: 'margin-top:.6rem' }, stripCanvas, absorptionCanvas), readout,
       el('p', { class: 'viz-note', html: 'Energies are measured from the top of the bulk lowest band. A state counts as an edge state when its weight within two moiré periods of one wall exceeds that at the other wall by more than 0.5. The absorption is normalized so that the oscillator strength of all 1s exciton states adds up to one.' })));
 
   // ---------------------------------------------------------------- strip spectrum
@@ -240,7 +254,7 @@ export async function edgePanel(rootNode, info, dataUrl) {
     }
     readout.replaceChildren(
       el('span', { html: `<i class="var">C</i><sub>0</sub> = <b>${format(current.chern, 0)}</b> (${current.chern === 0 ? 'trivial' : 'topological'})` }),
-      el('span', { html: `bulk gap <b>${format(current.gap, 2)}</b> meV` }),
+      el('span', { html: current.gap > 0 ? `bulk gap <b>${format(current.gap, 2)}</b> meV` : 'no bulk gap: the bands overlap in energy' }),
       el('span', { html: `edge states in the gap at <i class="var">k</i><sub><i class="var">x</i></sub> = 0: ${inGap.length ? inGap.join(', ') : 'none'}` }));
   }
 
@@ -250,6 +264,22 @@ export async function edgePanel(rootNode, info, dataUrl) {
     drawAbsorption();
   }
 
+  function setVoltage(value) {
+    const next = Math.min(voltages[voltages.length - 1], Math.max(voltages[0], Math.round(value)));
+    if (next === state.V || !voltages.includes(next)) return;
+    state.V = next;
+    sweep.set(next);
+    hover = null;
+    tooltip.hide();
+    current = frameOf(next);
+    redraw();
+  }
+  wheelSteps(stripCanvas, {
+    atEnd: (direction) => state.V === (direction > 0 ? voltages[voltages.length - 1] : voltages[0]),
+    step: (direction) => { sweep.stop(); setVoltage(state.V + direction); },
+  });
+
+  sweep.set(state.V);
   onResize(rootNode, redraw);
   onThemeChange(redraw);
 }

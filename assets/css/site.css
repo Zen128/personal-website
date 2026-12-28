@@ -241,10 +241,14 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
 .viz-note { font-size: .82rem; color: var(--text-3); margin: .7rem 0 0; }
 .play { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; border: 1px solid var(--rule); background: var(--surface); color: var(--text); cursor: pointer; padding: 0; }
 .play:hover { border-color: var(--text-3); }
-.topo-controls { display: flex; align-items: center; gap: .9rem; margin: .1rem 0 .9rem; }
-.topo-controls .play { flex: none; }
-.topo-controls .slider { flex: 1; grid-template-columns: auto minmax(4rem, 1fr) auto; }
-.topo-controls .slider output { min-width: 3.4rem; text-align: right; }
+.sweep { display: flex; align-items: center; gap: .9rem; margin: .1rem 0 .9rem; }
+.sweep .play { flex: none; }
+.sweep .slider { flex: 1; grid-template-columns: auto minmax(4rem, 1fr) auto; }
+.sweep .slider output { min-width: 3.4rem; text-align: right; }
+.viz-grid.controls { align-items: center; margin-bottom: .7rem; }
+.viz-grid.controls .sweep { margin: 0; }
+.viz-grid.controls > .slider { grid-template-columns: auto minmax(4rem, 1fr) auto; padding-left: 16px; }
+@media (max-width: 720px) { .viz-grid.controls > .slider { padding-left: 0; } }
 .play svg { width: .8rem; height: .8rem; }
 .tooltip {
   position: fixed; z-index: 50; pointer-events: none; padding: .45rem .65rem; border-radius: 8px; background: var(--text); color: var(--bg);

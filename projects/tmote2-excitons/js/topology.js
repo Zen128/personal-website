@@ -1,14 +1,11 @@
 // The lowest exciton band of the four-state continuum model at θ = 3.0° as a function of the voltage:
 // maps over the moiré Brillouin zone, the lowest bands along a k path, bandwidth and gap, and the phase diagram in the
 // plane of twist angle and voltage.
-import { Frame, el, fetchU16, format, inkOn, lutColor, onResize, onThemeChange, palette, pointerIn, richText, scaleLegend, slider,
-  stateFromAddress, token, tooltip } from '../../../assets/js/viz.js';
+import { Frame, el, fetchU16, format, inkOn, lutColor, onResize, onThemeChange, palette, pointerIn, richText, scaleLegend,
+  stateFromAddress, sweepSlider, token, tooltip, wheelSteps } from '../../../assets/js/viz.js';
 
 const SQRT3 = Math.sqrt(3);
 const CURVATURE_LIMIT = 4;
-const PLAY = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z" fill="currentColor"/></svg>';
-const PAUSE = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1h2.2v8H2zM5.8 1H8v8H5.8z" fill="currentColor"/></svg>';
-
 export async function topologyPanel(rootNode, info, dataUrl) {
   const state = stateFromAddress('topology', { V: 66 });
   const N = info.N;
@@ -30,10 +27,8 @@ export async function topologyPanel(rootNode, info, dataUrl) {
   const index = () => Math.min(voltages.length - 1, Math.max(0, voltages.indexOf(Math.round(state.V))));
 
   // ---------------------------------------------------------------- structure
-  const playButton = el('button', { class: 'play', type: 'button', 'aria-label': 'Sweep the voltage', html: PLAY });
-  const voltageSlider = slider('Voltage <i class="var">V</i><sub>E</sub>',
+  const sweep = sweepSlider('Voltage <i class="var">V</i><sub>E</sub>',
     { min: voltages[0], max: voltages[voltages.length - 1], step: 1, value: state.V, digits: 0, unit: 'meV' }, (value) => setVoltage(value));
-  const controls = el('div', { class: 'topo-controls' }, playButton, voltageSlider);
 
   const tile = (labelHtml) => {
     const value = el('div', { class: 'value' });
@@ -72,7 +67,7 @@ export async function topologyPanel(rootNode, info, dataUrl) {
   const UNRESOLVED = [211, 211, 211];
   const INK = '#1b1b1a';      // marks on the phase diagram, in both themes
 
-  const left = el('div', {}, controls, el('div', { class: 'tiles' }, tiles.chern.node, tiles.width.node, tiles.gap.node),
+  const left = el('div', {}, sweep.node, el('div', { class: 'tiles' }, tiles.chern.node, tiles.width.node, tiles.gap.node),
     el('p', { class: 'subhead', text: 'The lowest exciton bands' }), bandsLegend, bandsCanvas,
     el('p', { class: 'viz-note', html: 'Bands along the path <i class="var">κ</i><sub>b</sub>′–<i class="var">γ</i>–<i class="var">κ</i><sub>t</sub>–<i class="var">κ</i><sub>b</sub>–<i class="var">κ</i><sub>b</sub>′, with the energy measured from the minimum of the lowest band.' }),
     el('div', { class: 'maps', style: 'margin-top:1.4rem' }, ...mapSpecs.map((spec) => spec.node)),
@@ -454,63 +449,17 @@ export async function topologyPanel(rootNode, info, dataUrl) {
     const next = Math.min(voltages[voltages.length - 1], Math.max(voltages[0], Math.round(value)));
     if (next === state.V) return;
     state.V = next;
-    voltageSlider.set(next);
+    sweep.set(next);
     redraw();
   }
 
-  let timer = null;
-  function stop() {
-    clearInterval(timer);
-    timer = null;
-    playButton.innerHTML = PLAY;
-    playButton.setAttribute('aria-label', 'Sweep the voltage');
-  }
-  playButton.addEventListener('click', () => {
-    if (timer) { stop(); return; }
-    if (state.V >= voltages[voltages.length - 1]) setVoltage(voltages[0]);
-    playButton.innerHTML = PAUSE;
-    playButton.setAttribute('aria-label', 'Pause');
-    timer = setInterval(() => {
-      if (state.V >= voltages[voltages.length - 1]) { stop(); return; }
-      setVoltage(state.V + 1);
-    }, 160);
+  wheelSteps(bandsCanvas, {
+    atEnd: (direction) => state.V === (direction > 0 ? voltages[voltages.length - 1] : voltages[0]),
+    step: (direction) => { sweep.stop(); tooltip.hide(); setVoltage(state.V + direction); },
   });
-  voltageSlider.input.addEventListener('pointerdown', () => { if (timer) stop(); });
-
-  // The scroll wheel over the band plot steps the voltage. One scroll gesture (wheel events less than WHEEL_PAUSE apart)
-  // belongs either to the figure or to the page: a gesture that starts on the plot changes the voltage, stops at the end of
-  // the range and never scrolls the page (also when it starts at that end), and a gesture that started on the page does not
-  // change the voltage when the plot passes under it.
-  const WHEEL_PAUSE = 300;
-  let wheelSum = 0;
-  let wheelTime = -Infinity;
-  let wheelOwner = null;
-  window.addEventListener('wheel', (event) => {
-    const now = performance.now();
-    if (now - wheelTime > WHEEL_PAUSE) wheelOwner = null;
-    wheelTime = now;
-    if (wheelOwner == null && event.target !== bandsCanvas) wheelOwner = 'page';
-  }, { capture: true, passive: true });
-  function onWheel(event) {
-    if (event.ctrlKey) return;
-    const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
-    if (!delta) return;
-    const atEnd = state.V === (delta > 0 ? voltages[voltages.length - 1] : voltages[0]);
-    if (wheelOwner == null) wheelOwner = 'figure';
-    if (wheelOwner === 'page') return;
-    event.preventDefault();
-    if (atEnd) { wheelSum = 0; return; }
-    if (timer) stop();
-    wheelSum += delta;
-    if (Math.abs(wheelSum) < 30) return;
-    tooltip.hide();
-    setVoltage(state.V + Math.sign(wheelSum));
-    wheelSum = 0;
-  }
-  bandsCanvas.addEventListener('wheel', onWheel, { passive: false });
 
   state.V = Math.min(voltages[voltages.length - 1], Math.max(voltages[0], Math.round(state.V)));
-  voltageSlider.set(state.V);
+  sweep.set(state.V);
   paintPhaseLegend();
   onResize(rootNode, redraw);
   onThemeChange(() => { for (const spec of mapSpecs) spec.legend.paint(); bandsLegend.paint(); paintPhaseLegend(); redraw(); });
