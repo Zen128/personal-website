@@ -1,5 +1,5 @@
 // Edge states of a hard-wall strip of the four-state continuum model: the strip spectrum along the edge and the absorption
-// under uniform illumination, for every voltage of the topology figure.
+// under uniform illumination, for the voltages of the topology figure at which the bulk has a gap.
 import { Frame, el, format, onResize, onThemeChange, pointerIn, slider, stateFromAddress, sweepSlider, token, tooltip,
   wheelSteps } from '../../../assets/js/viz.js';
 
